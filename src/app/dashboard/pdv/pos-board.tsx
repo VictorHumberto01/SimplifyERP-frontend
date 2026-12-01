@@ -84,6 +84,7 @@ export function PosBoard({
   const [live, setLive] = useState(false);
   const [workstations, setWorkstations] = useState(initialData.workstations);
   const [cancelForm, setCancelForm] = useState<{ reason: string; pin: string } | null>(null);
+  const [refundForm, setRefundForm] = useState<{ paymentId: string; pin: string } | null>(null);
 
   const call = useCallback(
     <T,>(path: string, init: { method?: string; body?: unknown } = {}) => appFetch<T>(`pos/${path}`, { ...init, base: apiBase }),
@@ -297,6 +298,22 @@ export function PosBoard({
     });
   }
 
+  /** Estorno de pagamento: o admin estorna direto; no terminal exige o PIN do administrador. */
+  function refundPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || !refundForm) return;
+    const { paymentId, pin } = refundForm;
+    run(`refund-${paymentId}`, async () => {
+      const { tab } = await call<{ tab: PosTab }>(`tabs/${selected.id}/payments/${paymentId}/refund`, {
+        method: "POST",
+        body: isAdmin ? {} : { adminPin: pin },
+      });
+      replaceTab(tab);
+      setRefundForm(null);
+      setNotice("Pagamento estornado.");
+    });
+  }
+
   const terminalLabel = (tab: PosTab) =>
     tab.workstationId ? (workstations[tab.workstationId] ?? "Outro caixa") : "Compartilhada";
 
@@ -338,6 +355,7 @@ export function PosBoard({
                   setSelectedId(tab.id);
                   setPanel("items");
                   setCancelForm(null);
+                  setRefundForm(null);
                 }}
                 className={`w-full text-left rounded-xl border p-3 transition-colors ${
                   tab.id === selectedId ? "border-amber-500/70 bg-amber-500/10" : "border-white/10 bg-stone-900 hover:border-white/25"
@@ -555,24 +573,51 @@ export function PosBoard({
               {selected.payments.length > 0 && (
                 <>
                   {selected.payments.map((payment) => (
-                    <div key={payment.id} className="flex items-center justify-between text-sm text-emerald-300/90">
-                      <span>
-                        {PAYMENT_METHOD_LABELS[payment.method]}
-                        {payment.changeCents > 0 && <span className="text-stone-500"> · troco {formatBRL(payment.changeCents)}</span>}
-                      </span>
-                      <span className="flex items-center gap-2 tabular-nums">
-                        {formatBRL(payment.amountCents)}
-                        <button
-                          onClick={() =>
-                            window.confirm("Estornar este pagamento?") &&
-                            tabAction(`refund-${payment.id}`, `tabs/${selected.id}/payments/${payment.id}`, { method: "DELETE" })
-                          }
-                          className="text-stone-500 hover:text-red-300"
-                          aria-label="Estornar pagamento"
-                        >
-                          <Undo2 className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
+                    <div key={payment.id}>
+                      <div className="flex items-center justify-between text-sm text-emerald-300/90">
+                        <span>
+                          {PAYMENT_METHOD_LABELS[payment.method]}
+                          {payment.changeCents > 0 && <span className="text-stone-500"> · troco {formatBRL(payment.changeCents)}</span>}
+                        </span>
+                        <span className="flex items-center gap-2 tabular-nums">
+                          {formatBRL(payment.amountCents)}
+                          <button
+                            onClick={() => setRefundForm({ paymentId: payment.id, pin: "" })}
+                            className="text-stone-500 hover:text-red-300"
+                            aria-label="Estornar pagamento"
+                            title="Estornar pagamento"
+                          >
+                            <Undo2 className="w-3.5 h-3.5" />
+                          </button>
+                        </span>
+                      </div>
+                      {refundForm?.paymentId === payment.id && (
+                        <form onSubmit={refundPayment} className="my-2 flex flex-wrap items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3">
+                          <span className="text-xs text-red-200 w-full">
+                            Estornar {PAYMENT_METHOD_LABELS[payment.method]} de {formatBRL(payment.amountCents)}?
+                          </span>
+                          {!isAdmin && (
+                            <input
+                              autoFocus
+                              required
+                              type="password"
+                              inputMode="numeric"
+                              autoComplete="off"
+                              maxLength={8}
+                              value={refundForm.pin}
+                              onChange={(e) => setRefundForm({ ...refundForm, pin: e.target.value.replace(/\D/g, "") })}
+                              placeholder="PIN do administrador"
+                              className={`${inputClass} flex-1 min-w-40 py-1.5 font-mono tracking-[0.3em]`}
+                            />
+                          )}
+                          <Button type="button" variant="ghost" className="!py-1.5" onClick={() => setRefundForm(null)}>
+                            Voltar
+                          </Button>
+                          <Button type="submit" variant="danger" className="!py-1.5" loading={busy === `refund-${payment.id}`}>
+                            {isAdmin ? "Estornar" : "Autorizar estorno"}
+                          </Button>
+                        </form>
+                      )}
                     </div>
                   ))}
                   <Row
