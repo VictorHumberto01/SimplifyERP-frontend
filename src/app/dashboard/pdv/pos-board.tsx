@@ -91,7 +91,15 @@ export function PosBoard({
     [apiBase],
   );
 
-  const selected = tabs.find((t) => t.id === selectedId) ?? null;
+  // Modo caixa (uma venda por vez): a única venda aberta já é a selecionada.
+  const selected = tabs.find((t) => t.id === selectedId) ?? (tabs.length === 1 ? tabs[0] : null);
+  const selectedKey = selected?.id ?? null;
+  /**
+   * Layout adaptativo: com uma venda por vez o PDV é um caixa de supermercado
+   * (cupom grande, bipar e finalizar); com várias vendas abertas ao mesmo tempo
+   * (mesas, balcão) vira caixa de restaurante, com a lista de vendas.
+   */
+  const multi = tabs.length > 1;
 
   const filteredCatalog = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -158,7 +166,7 @@ export function PosBoard({
       setReceived("");
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [selectedId, remaining]);
+  }, [selectedKey, remaining]);
 
   async function run(key: string, action: () => Promise<void>) {
     setBusy(key);
@@ -190,11 +198,44 @@ export function PosBoard({
     });
   }
 
+  /**
+   * Modo caixa: lançar o primeiro item já abre a venda (não precisa clicar em
+   * "Nova venda"). Bipes rápidos em sequência compartilham a mesma abertura.
+   */
+  const pendingSale = useRef<Promise<string> | null>(null);
+  function ensureSale(): Promise<string> {
+    if (selected) return Promise.resolve(selected.id);
+    if (multi) return Promise.reject(new Error("Selecione uma venda na lista."));
+    pendingSale.current ??= call<{ tab: PosTab }>("tabs", { method: "POST", body: {} })
+      .then(({ tab }) => {
+        replaceTab(tab);
+        setSelectedId(tab.id);
+        return tab.id;
+      })
+      .finally(() => {
+        pendingSale.current = null;
+      });
+    return pendingSale.current;
+  }
+
   function addProduct(product: PosCatalogItem) {
-    if (!selected) return;
-    tabAction(`add-${product.id}`, `tabs/${selected.id}/items`, {
-      method: "POST",
-      body: product.source === "INVENTORY" ? { productId: product.id, quantity: 1 } : { menuItemId: product.id, quantity: 1 },
+    run(`add-${product.id}`, async () => {
+      const tabId = await ensureSale();
+      const { tab } = await call<{ tab: PosTab }>(`tabs/${tabId}/items`, {
+        method: "POST",
+        body: product.source === "INVENTORY" ? { productId: product.id, quantity: 1 } : { menuItemId: product.id, quantity: 1 },
+      });
+      replaceTab(tab);
+    });
+  }
+
+  /** Abre outra venda sem fechar a atual — o PDV passa para o modo restaurante. */
+  function openParallelSale() {
+    run("open", async () => {
+      const { tab } = await call<{ tab: PosTab }>("tabs", { method: "POST", body: {} });
+      replaceTab(tab);
+      setSelectedId(tab.id);
+      setPanel("items");
     });
   }
 
@@ -217,14 +258,14 @@ export function PosBoard({
 
   function addLoose(e: React.FormEvent) {
     e.preventDefault();
-    if (!selected) return;
     const priceCents = parseBRLToCents(loosePrice);
     if (priceCents === null) {
       setError("Informe um preço válido, ex.: 12,50");
       return;
     }
     run("loose", async () => {
-      const { tab } = await call<{ tab: PosTab }>(`tabs/${selected.id}/items`, {
+      const tabId = await ensureSale();
+      const { tab } = await call<{ tab: PosTab }>(`tabs/${tabId}/items`, {
         method: "POST",
         body: { name: looseName, unitPriceCents: priceCents, quantity: 1 },
       });
@@ -321,9 +362,14 @@ export function PosBoard({
   const receivedCents = parseBRLToCents(received) ?? 0;
   const changePreview = method === "CASH" && receivedCents > amountCents ? receivedCents - amountCents : 0;
 
-  return (
-    <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_360px] gap-4 min-h-[calc(100vh-13rem)]">
-      {/* Vendas abertas */}
+  const liveBadge = (
+    <span className="flex items-center gap-1.5 text-[11px] text-stone-500">
+      <span className={`w-1.5 h-1.5 rounded-full ${live ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`} />
+      {live ? "ao vivo" : "conectando"}
+    </span>
+  );
+
+  const salesListColumn = (
       <section className="flex flex-col min-h-0 rounded-2xl border border-white/5 bg-white/[0.02] p-3">
         <div className="flex items-center justify-between px-1 pb-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-stone-300">Vendas abertas</h2>
@@ -387,13 +433,16 @@ export function PosBoard({
           )}
         </div>
       </section>
+  );
 
-      {/* Venda selecionada */}
+  const saleColumn = (
       <section className="flex flex-col min-h-0 rounded-2xl border border-white/10 bg-stone-900/90 p-5">
         {!selected ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center text-stone-500 gap-2">
             <Receipt className="w-8 h-8" />
-            <p className="text-sm">Abra uma venda ou selecione uma da lista.</p>
+            <p className="text-sm">
+              {multi ? "Selecione uma venda na lista." : "Caixa livre. Bipe ou escolha um produto para começar a próxima venda."}
+            </p>
           </div>
         ) : (
           <>
@@ -632,8 +681,9 @@ export function PosBoard({
           </>
         )}
       </section>
+  );
 
-      {/* Lançar / Receber */}
+  const actionColumn = (
       <section className="flex flex-col min-h-0 rounded-2xl border border-white/5 bg-white/[0.02] p-3">
         <div className="flex rounded-xl bg-white/5 p-1 mb-3">
           {(
@@ -645,7 +695,7 @@ export function PosBoard({
             <button
               key={key}
               onClick={() => setPanel(key)}
-              disabled={!selected}
+              disabled={!selected && (multi || key === "payment")}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors disabled:opacity-40 ${
                 panel === key ? "bg-white/10 text-paper" : "text-stone-400 hover:text-paper"
               }`}
@@ -666,8 +716,10 @@ export function PosBoard({
           </p>
         )}
 
-        {!selected ? (
-          <p className="px-2 py-8 text-center text-sm text-stone-500">Selecione uma venda.</p>
+        {!selected && (multi || panel === "payment") ? (
+          <p className="px-2 py-8 text-center text-sm text-stone-500">
+            {multi ? "Selecione uma venda." : "Lance o primeiro item para começar a venda."}
+          </p>
         ) : panel === "items" ? (
           <div className="flex flex-col min-h-0 flex-1">
             <div className="relative mb-2">
@@ -737,7 +789,7 @@ export function PosBoard({
               </div>
             </form>
           </div>
-        ) : (
+        ) : !selected ? null : (
           <div className="space-y-4">
             {selected.remainingCents > 0 ? (
               <form onSubmit={pay} className="space-y-3">
@@ -801,6 +853,49 @@ export function PosBoard({
           </div>
         )}
       </section>
+  );
+
+  // Restaurante: várias vendas abertas ao mesmo tempo → lista de vendas | venda | lançar/receber.
+  if (multi) {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_360px] gap-4 min-h-[calc(100vh-13rem)]">
+        {salesListColumn}
+        {saleColumn}
+        {actionColumn}
+      </div>
+    );
+  }
+
+  // Supermercado: uma venda por vez → cupom grande, total em destaque e foco em bipar/finalizar.
+  return (
+    <div className="flex flex-col gap-4 min-h-[calc(100vh-13rem)]">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-stone-900/90 px-5 py-3">
+        <div className="mr-auto">
+          <p className="text-xs uppercase tracking-wider text-stone-500">
+            {selected ? `Venda #${selected.number}` : "Caixa livre"}
+          </p>
+          <p className="text-sm text-stone-300">
+            {selected
+              ? `${selected.items.reduce((sum, item) => sum + item.quantity, 0)} item(ns) no cupom`
+              : "Próximo cliente: bipe ou escolha um produto"}
+          </p>
+        </div>
+        {liveBadge}
+        {selected && (
+          <Button variant="ghost" onClick={openParallelSale} loading={busy === "open"} title="Abrir outra venda sem fechar esta">
+            <Plus className="w-4 h-4" />
+            Nova venda em paralelo
+          </Button>
+        )}
+        <div className="text-right">
+          <p className="text-xs uppercase tracking-wider text-stone-500">Total</p>
+          <p className="font-display text-4xl tabular-nums leading-none">{formatBRL(selected?.totalCents ?? 0)}</p>
+        </div>
+      </div>
+      <div className="grid flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-4">
+        {saleColumn}
+        {actionColumn}
+      </div>
     </div>
   );
 }

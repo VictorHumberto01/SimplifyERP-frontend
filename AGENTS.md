@@ -51,6 +51,10 @@ em algum lugar do código de marketing, é resquício e deve ser tratado como bu
     (Estoque e/ou Cardápio Digital, ou só itens avulsos). Textos falam em "venda", nunca "comanda".
     Com vários terminais, cada um vê só as próprias vendas (e as compartilhadas, ex. da mesa); o painel vê todas
     com o nome do caixa (`showTerminal`). "Cancelar venda" pede o PIN do administrador fora do painel (`isAdmin`).
+    **Layout adaptativo:** com até uma venda aberta o caixa funciona como supermercado (cupom grande, total em
+    destaque, lançar o primeiro item já abre a venda, ao finalizar fica "Caixa livre"); com duas ou mais vendas
+    abertas ao mesmo tempo (mesas/balcão) vira caixa de restaurante, com a lista de vendas. A troca é automática.
+    Estorno de pagamento também pede o PIN do administrador fora do painel.
   - `dashboard/estoque/` — módulo Estoque: produtos, entradas, acertos, filtro "abaixo do mínimo".
   - Simplify: `dashboard/clientes/` (liberar módulos por cliente), `dashboard/tenants/novo/`,
     `dashboard/consultores/` (só `super_admin`).
