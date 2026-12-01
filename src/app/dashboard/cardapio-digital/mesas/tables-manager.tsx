@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Check, Download, ExternalLink, Pencil, Plus, Printer, RefreshCw, Trash2, X } from "lucide-react";
-import { Button, Card, InlineError, PageHeader, inputClass, labelClass } from "@/components/ui";
+import { Button, Card, InlineError, PageHeader, inputBaseClass, inputClass, labelClass } from "@/components/ui";
 import { appFetch } from "@/lib/client-api";
 import type { DiningTable } from "@/lib/types";
 
@@ -193,7 +193,7 @@ export function TablesManager({
                     max={100}
                     value={bulkCount}
                     onChange={(e) => setBulkCount(e.target.value)}
-                    className={`${inputClass} w-24`}
+                    className={`${inputBaseClass} w-24`}
                   />
                 </div>
               </div>

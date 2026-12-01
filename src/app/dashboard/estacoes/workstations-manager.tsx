@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { KeyRound, Link2, Link2Off, Monitor, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
-import { Button, Card, InlineError, PageHeader, inputClass, labelClass } from "@/components/ui";
+import { Button, Card, InlineError, PageHeader, inputBaseClass, inputClass, labelClass } from "@/components/ui";
 import { appFetch } from "@/lib/client-api";
 import { MODULES, type ModuleKey, type ModuleStatus } from "@/lib/modules";
 import type { Operator, Workstation } from "@/lib/types";
@@ -234,7 +234,7 @@ function AdminPinCard({ initialHasPin }: { initialHasPin: boolean }) {
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
             placeholder="4 a 8 números"
-            className={`${inputClass} w-36 font-mono tracking-widest py-2`}
+            className={`${inputBaseClass} w-36 font-mono tracking-widest py-2`}
           />
           <Button type="submit" loading={loading}>
             Salvar
@@ -644,7 +644,7 @@ export function WorkstationsManager({
                       value={pinEditing.pin}
                       onChange={(e) => setPinEditing({ id: operator.id, pin: e.target.value.replace(/\D/g, "") })}
                       placeholder="Novo PIN"
-                      className={`${inputClass} w-32 font-mono tracking-widest py-1.5`}
+                      className={`${inputBaseClass} w-32 font-mono tracking-widest py-1.5`}
                     />
                     <Button type="submit" loading={busy === `pin-${operator.id}`}>
                       Salvar

@@ -14,10 +14,12 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import { Button, inputClass } from "@/components/ui";
+import { Button, inputBaseClass, inputClass } from "@/components/ui";
 import { appFetch } from "@/lib/client-api";
 import { centsToInput, formatBRL, parseBRLToCents } from "@/lib/format";
+import { CashBar } from "./cash-bar";
 import {
+  type CashSession,
   PAYMENT_METHOD_LABELS,
   type PaymentMethod,
   type PosCatalog,
@@ -30,6 +32,8 @@ export interface PosBoardData {
   catalog: PosCatalog;
   /** Nomes dos terminais (id → nome), para identificar de qual caixa é cada venda. */
   workstations: Record<string, string>;
+  /** Caixa (turno) aberto deste terminal — ou do painel. */
+  cash: CashSession | null;
 }
 
 const POLL_MS = 30_000;
@@ -85,6 +89,7 @@ export function PosBoard({
   const [workstations, setWorkstations] = useState(initialData.workstations);
   const [cancelForm, setCancelForm] = useState<{ reason: string; pin: string } | null>(null);
   const [refundForm, setRefundForm] = useState<{ paymentId: string; pin: string } | null>(null);
+  const [cashSession, setCashSession] = useState<CashSession | null>(initialData.cash);
 
   const call = useCallback(
     <T,>(path: string, init: { method?: string; body?: unknown } = {}) => appFetch<T>(`pos/${path}`, { ...init, base: apiBase }),
@@ -656,7 +661,7 @@ export function PosBoard({
                               value={refundForm.pin}
                               onChange={(e) => setRefundForm({ ...refundForm, pin: e.target.value.replace(/\D/g, "") })}
                               placeholder="PIN do administrador"
-                              className={`${inputClass} flex-1 min-w-40 py-1.5 font-mono tracking-[0.3em]`}
+                              className={`${inputBaseClass} flex-1 min-w-40 py-1.5 font-mono tracking-[0.3em]`}
                             />
                           )}
                           <Button type="button" variant="ghost" className="!py-1.5" onClick={() => setRefundForm(null)}>
@@ -781,7 +786,7 @@ export function PosBoard({
                   value={loosePrice}
                   onChange={(e) => setLoosePrice(e.target.value)}
                   placeholder="0,00"
-                  className={`${inputClass} py-2 w-24`}
+                  className={`${inputBaseClass} py-2 w-24`}
                 />
                 <Button type="submit" loading={busy === "loose"} className="!px-3" aria-label="Adicionar item avulso">
                   <Plus className="w-4 h-4" />
@@ -793,6 +798,11 @@ export function PosBoard({
           <div className="space-y-4">
             {selected.remainingCents > 0 ? (
               <form onSubmit={pay} className="space-y-3">
+                {!cashSession && (
+                  <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                    Abra o caixa (no topo) para receber pagamentos.
+                  </p>
+                )}
                 <div className="grid grid-cols-3 gap-2">
                   {METHODS.map((m) => (
                     <button
@@ -831,7 +841,7 @@ export function PosBoard({
                     )}
                   </label>
                 )}
-                <Button type="submit" loading={busy === "pay"} className="w-full !py-3">
+                <Button type="submit" loading={busy === "pay"} disabled={!cashSession} className="w-full !py-3">
                   Registrar pagamento
                 </Button>
               </form>
@@ -856,12 +866,17 @@ export function PosBoard({
   );
 
   // Restaurante: várias vendas abertas ao mesmo tempo → lista de vendas | venda | lançar/receber.
+  const cashBar = <CashBar call={call} session={cashSession} onSession={setCashSession} isAdmin={isAdmin} />;
+
   if (multi) {
     return (
-      <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_360px] gap-4 min-h-[calc(100vh-13rem)]">
-        {salesListColumn}
-        {saleColumn}
-        {actionColumn}
+      <div className="space-y-4">
+        {cashBar}
+        <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_360px] gap-4 min-h-[calc(100vh-13rem)]">
+          {salesListColumn}
+          {saleColumn}
+          {actionColumn}
+        </div>
       </div>
     );
   }
@@ -869,6 +884,7 @@ export function PosBoard({
   // Supermercado: uma venda por vez → cupom grande, total em destaque e foco em bipar/finalizar.
   return (
     <div className="flex flex-col gap-4 min-h-[calc(100vh-13rem)]">
+      {cashBar}
       <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-stone-900/90 px-5 py-3">
         <div className="mr-auto">
           <p className="text-xs uppercase tracking-wider text-stone-500">

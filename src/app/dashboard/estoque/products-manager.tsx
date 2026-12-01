@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowDownToLine, Pencil, Plus, Scale, Search, Trash2, X } from "lucide-react";
-import { Button, Card, InlineError, PageHeader, inputClass, labelClass } from "@/components/ui";
+import Link from "next/link";
+import { AlertTriangle, ArrowDownToLine, History, MinusCircle, Pencil, Plus, Scale, Search, Trash2, X } from "lucide-react";
+import { Button, Card, InlineError, PageHeader, inputBaseClass, inputClass, labelClass } from "@/components/ui";
 import { appFetch } from "@/lib/client-api";
 import { centsToInput, formatBRL, parseBRLToCents } from "@/lib/format";
-import { PRODUCT_UNITS, type Product } from "@/lib/types";
+import { PRODUCT_UNITS, type Product, type Supplier } from "@/lib/types";
 
 interface ProductDraft {
   name: string;
@@ -13,8 +14,12 @@ interface ProductDraft {
   category: string;
   barcode: string;
   sku: string;
+  brand: string;
+  supplierId: string;
+  cost: string;
   unit: Product["unit"];
   minStock: string;
+  maxStock: string;
   initialStock: string;
   trackStock: boolean;
 }
@@ -25,8 +30,12 @@ const emptyDraft: ProductDraft = {
   category: "",
   barcode: "",
   sku: "",
+  brand: "",
+  supplierId: "",
+  cost: "",
   unit: "UN",
   minStock: "0",
+  maxStock: "",
   initialStock: "",
   trackStock: true,
 };
@@ -38,8 +47,12 @@ function draftFrom(product: Product): ProductDraft {
     category: product.category ?? "",
     barcode: product.barcode ?? "",
     sku: product.sku ?? "",
+    brand: product.brand ?? "",
+    supplierId: product.supplierId ?? "",
+    cost: product.costCents != null ? centsToInput(product.costCents) : "",
     unit: product.unit,
     minStock: String(product.minStock),
+    maxStock: product.maxStock != null ? String(product.maxStock) : "",
     initialStock: "",
     trackStock: product.trackStock,
   };
@@ -48,14 +61,20 @@ function draftFrom(product: Product): ProductDraft {
 function toPayload(draft: ProductDraft, creating: boolean) {
   const priceCents = parseBRLToCents(draft.price);
   if (priceCents === null) throw new Error("Informe um preço válido, ex.: 12,90");
+  const costCents = draft.cost.trim() ? parseBRLToCents(draft.cost) : null;
+  if (draft.cost.trim() && costCents === null) throw new Error("Informe um custo válido, ex.: 8,50");
   return {
     name: draft.name.trim(),
     priceCents,
     category: draft.category.trim() || null,
     barcode: draft.barcode.trim() || null,
     sku: draft.sku.trim() || null,
+    brand: draft.brand.trim() || null,
+    supplierId: draft.supplierId || null,
+    costCents,
     unit: draft.unit,
     minStock: Number(draft.minStock) || 0,
+    maxStock: draft.maxStock.trim() ? Number(draft.maxStock) : null,
     trackStock: draft.trackStock,
     ...(creating && draft.trackStock && Number(draft.initialStock) > 0 ? { initialStock: Number(draft.initialStock) } : {}),
   };
@@ -65,11 +84,13 @@ function ProductFields({
   draft,
   onChange,
   categories,
+  suppliers,
   creating,
 }: {
   draft: ProductDraft;
   onChange: (draft: ProductDraft) => void;
   categories: string[];
+  suppliers: Supplier[];
   creating: boolean;
 }) {
   const set = (patch: Partial<ProductDraft>) => onChange({ ...draft, ...patch });
@@ -110,9 +131,36 @@ function ProductFields({
         <label className={labelClass}>Código interno (SKU)</label>
         <input maxLength={40} value={draft.sku} onChange={(e) => set({ sku: e.target.value })} placeholder="ARZ-5KG" className={`${inputClass} font-mono`} />
       </div>
+      <div className="col-span-2 md:col-span-2">
+        <label className={labelClass}>Marca</label>
+        <input maxLength={40} value={draft.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="Tio João" className={inputClass} />
+      </div>
+      <div className="col-span-2 md:col-span-2">
+        <label className={labelClass}>Fornecedor principal</label>
+        <select value={draft.supplierId} onChange={(e) => set({ supplierId: e.target.value })} className={inputClass}>
+          <option value="">—</option>
+          {suppliers.map((supplier) => (
+            <option key={supplier.id} value={supplier.id}>
+              {supplier.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="col-span-2 md:col-span-2">
+        <label className={labelClass} title="Custo médio ponderado. É recalculado a cada compra lançada.">
+          Custo médio (R$)
+        </label>
+        <input inputMode="decimal" value={draft.cost} onChange={(e) => set({ cost: e.target.value })} placeholder="Atualizado pelas compras" className={inputClass} />
+      </div>
       <div>
         <label className={labelClass}>Estoque mínimo</label>
         <input type="number" min={0} value={draft.minStock} onChange={(e) => set({ minStock: e.target.value })} disabled={!draft.trackStock} className={inputClass} />
+      </div>
+      <div>
+        <label className={labelClass} title="Quantidade até onde a sugestão de compra completa o estoque">
+          Estoque ideal
+        </label>
+        <input type="number" min={0} value={draft.maxStock} onChange={(e) => set({ maxStock: e.target.value })} disabled={!draft.trackStock} placeholder="opcional" className={inputClass} />
       </div>
       {creating && (
         <div>
@@ -128,7 +176,15 @@ function ProductFields({
   );
 }
 
-type StockAction = { productId: string; type: "IN" | "ADJUSTMENT"; quantity: string; reason: string };
+type StockActionType = "IN" | "ADJUSTMENT" | "LOSS" | "INTERNAL_USE";
+type StockAction = { productId: string; type: StockActionType; quantity: string; reason: string };
+
+const STOCK_ACTION_HINTS: Record<StockActionType, { title: string; placeholder: string; reason: string }> = {
+  IN: { title: "Entrada avulsa (para compras com nota, use Compras)", placeholder: "Quantidade", reason: "Origem (opcional)" },
+  ADJUSTMENT: { title: "Acerto de saldo — use negativo para retirar", placeholder: "+5 ou -3", reason: "Motivo" },
+  LOSS: { title: "Perda / avaria / vencimento", placeholder: "Quantidade perdida", reason: "Motivo (ex.: vencido)" },
+  INTERNAL_USE: { title: "Consumo interno (uso da casa)", placeholder: "Quantidade usada", reason: "Motivo (ex.: limpeza)" },
+};
 
 /**
  * Produtos e saldo do estoque. Serve a qualquer negócio (mercado, loja,
@@ -136,10 +192,12 @@ type StockAction = { productId: string; type: "IN" | "ADJUSTMENT"; quantity: str
  */
 export function ProductsManager({
   initialProducts,
+  suppliers = [],
   canDelete,
   apiBase = "/api/app",
 }: {
   initialProducts: Product[];
+  suppliers?: Supplier[];
   canDelete: boolean;
   apiBase?: string;
 }) {
@@ -239,7 +297,7 @@ export function ProductsManager({
     <div className="max-w-6xl">
       <PageHeader
         title="Produtos"
-        description="Cadastre o que você vende ou controla. Com o PDV ativo, os produtos aparecem no caixa (busca ou leitor de código de barras) e cada venda finalizada baixa o estoque automaticamente."
+        description="Cadastre o que você vende ou controla. Com o PDV ativo, os produtos aparecem no caixa (busca ou leitor de código de barras), cada venda baixa o estoque e o custo médio vira o CMV do faturamento."
         actions={
           <Button onClick={() => setCreating((v) => !v)} variant={creating ? "secondary" : "primary"}>
             {creating ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -255,7 +313,7 @@ export function ProductsManager({
       {creating && (
         <Card className="p-5 mb-6">
           <form onSubmit={handleCreate} className="space-y-4">
-            <ProductFields draft={draft} onChange={setDraft} categories={categories} creating />
+            <ProductFields draft={draft} onChange={setDraft} categories={categories} suppliers={suppliers} creating />
             <div className="flex justify-end">
               <Button type="submit" loading={busy === "create"}>
                 <Plus className="w-4 h-4" />
@@ -299,7 +357,7 @@ export function ProductsManager({
                   handleSave(product.id);
                 }}
               >
-                <ProductFields draft={editDraft} onChange={setEditDraft} categories={categories} creating={false} />
+                <ProductFields draft={editDraft} onChange={setEditDraft} categories={categories} suppliers={suppliers} creating={false} />
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="ghost" onClick={() => setEditingId(null)}>
                     Cancelar
@@ -315,9 +373,22 @@ export function ProductsManager({
                   <div className="flex-1 min-w-48">
                     <p className="font-medium">{product.name}</p>
                     <p className="text-xs text-stone-500">
-                      {[product.category, product.barcode, product.sku].filter(Boolean).join(" · ") || "Sem categoria"}
+                      {[product.category, product.brand, product.barcode, product.sku].filter(Boolean).join(" · ") || "Sem categoria"}
                     </p>
                   </div>
+                  <span className="w-28 text-right text-xs text-stone-400" title="Custo médio · margem sobre o preço">
+                    {product.costCents != null ? (
+                      <>
+                        custo {formatBRL(product.costCents)}
+                        <br />
+                        <span className={product.marginPercent != null && product.marginPercent < 0 ? "text-red-400" : "text-emerald-400"}>
+                          margem {product.marginPercent?.toLocaleString("pt-BR")}%
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-stone-600">sem custo</span>
+                    )}
+                  </span>
                   <span className="w-24 text-right font-mono text-sm text-amber-300">{formatBRL(product.priceCents)}</span>
                   <span
                     className={`w-28 text-right text-sm tabular-nums ${
@@ -344,6 +415,22 @@ export function ProductsManager({
                         >
                           <Scale className="w-4 h-4" />
                         </button>
+                        <button
+                          onClick={() => setStockAction({ productId: product.id, type: "LOSS", quantity: "", reason: "" })}
+                          className="p-2 rounded-lg text-stone-400 hover:text-red-300 hover:bg-red-500/10"
+                          title="Perda ou consumo interno"
+                        >
+                          <MinusCircle className="w-4 h-4" />
+                        </button>
+                        {apiBase === "/api/app" && (
+                          <Link
+                            href={`/dashboard/estoque/movimentacoes?productId=${product.id}`}
+                            className="p-2 rounded-lg text-stone-400 hover:text-paper hover:bg-white/5"
+                            title="Movimentações (kardex)"
+                          >
+                            <History className="w-4 h-4" />
+                          </Link>
+                        )}
                       </>
                     )}
                     <button
@@ -372,25 +459,35 @@ export function ProductsManager({
                 {stockAction?.productId === product.id && (
                   <form onSubmit={submitStock} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-white/10 bg-stone-950/60 p-3">
                     <p className="w-full text-xs font-semibold uppercase tracking-wider text-stone-400">
-                      {stockAction.type === "IN" ? "Entrada (compra, recebimento)" : "Acerto (contagem, perda, avaria) — use negativo para retirar"}
+                      {STOCK_ACTION_HINTS[stockAction.type].title}
                     </p>
+                    {(stockAction.type === "LOSS" || stockAction.type === "INTERNAL_USE") && (
+                      <select
+                        value={stockAction.type}
+                        onChange={(e) => setStockAction({ ...stockAction, type: e.target.value as StockActionType })}
+                        className={`${inputBaseClass} w-44`}
+                      >
+                        <option value="LOSS">Perda / avaria</option>
+                        <option value="INTERNAL_USE">Consumo interno</option>
+                      </select>
+                    )}
                     <input
                       autoFocus
                       required
                       type="number"
-                      min={stockAction.type === "IN" ? 1 : undefined}
+                      min={stockAction.type === "ADJUSTMENT" ? undefined : 1}
                       value={stockAction.quantity}
                       onChange={(e) => setStockAction({ ...stockAction, quantity: e.target.value })}
-                      placeholder={stockAction.type === "IN" ? "Quantidade" : "+5 ou -3"}
-                      className={`${inputClass} w-36`}
+                      placeholder={STOCK_ACTION_HINTS[stockAction.type].placeholder}
+                      className={`${inputBaseClass} w-36`}
                     />
                     <input
-                      required={stockAction.type === "ADJUSTMENT"}
+                      required={stockAction.type !== "IN"}
                       maxLength={140}
                       value={stockAction.reason}
                       onChange={(e) => setStockAction({ ...stockAction, reason: e.target.value })}
-                      placeholder={stockAction.type === "IN" ? "Nota fiscal / fornecedor (opcional)" : "Motivo"}
-                      className={`${inputClass} flex-1 min-w-48`}
+                      placeholder={STOCK_ACTION_HINTS[stockAction.type].reason}
+                      className={`${inputBaseClass} flex-1 min-w-48`}
                     />
                     <Button type="submit" loading={busy === `stock-${product.id}`}>
                       Lançar
