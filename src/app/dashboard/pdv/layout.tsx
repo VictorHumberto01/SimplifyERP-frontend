@@ -1,0 +1,47 @@
+import { ReceiptText } from "lucide-react";
+import { ErrorBanner } from "@/components/error-banner";
+import { ModuleTabs } from "@/components/module-tabs";
+import { getCurrentAccount, getModules, getSessionToken } from "@/lib/server-session";
+
+const BASE = "/dashboard/pdv";
+const TABS = [
+  { href: BASE, label: "Caixa", exact: true },
+  { href: `${BASE}/resumo`, label: "Resumo do dia" },
+];
+
+/** Área do módulo PDV (frente de caixa). */
+export default async function PosLayout({ children }: { children: React.ReactNode }) {
+  const token = await getSessionToken();
+  const [account, modules] = await Promise.all([getCurrentAccount(token), getModules(token)]);
+  const accessible = modules.some((m) => m.module === "POS" && m.accessible);
+
+  if (!accessible) {
+    return (
+      <div className="max-w-3xl">
+        <h1 className="font-display text-3xl mb-6">PDV</h1>
+        <ErrorBanner
+          message={
+            account?.mustChangePassword
+              ? "Você precisa trocar sua senha antes de continuar."
+              : "O módulo PDV não está disponível para esta conta."
+          }
+          actionHref={account?.mustChangePassword ? "/dashboard/conta" : "/dashboard"}
+          actionLabel={account?.mustChangePassword ? "Ir para Minha conta" : "Voltar à visão geral"}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400 mb-3">
+          <ReceiptText className="w-3.5 h-3.5" />
+          PDV
+        </p>
+        <ModuleTabs tabs={TABS} ariaLabel="Seções do PDV" />
+      </div>
+      {children}
+    </div>
+  );
+}

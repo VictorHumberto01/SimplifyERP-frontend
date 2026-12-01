@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
+import { SESSION_COOKIE } from "@/lib/session";
 
-const SESSION_COOKIE = "simplifyerp_session";
 
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/auth/sessions/[sessionId]">) {
   const { sessionId } = await ctx.params;

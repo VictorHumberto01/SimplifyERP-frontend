@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
+import { SESSION_COOKIE } from "@/lib/session";
 
-const SESSION_COOKIE = "simplifyerp_session";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();

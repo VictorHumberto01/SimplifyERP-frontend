@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-
-const SESSION_COOKIE = "simplifyerp_session";
+import { REFRESH_COOKIE, SESSION_COOKIE } from "@/lib/session";
 
 // Trocar a senha revoga todas as sessões no backend — limpamos o cookie aqui
 // também, então o usuário precisa logar de novo com a senha nova.
@@ -18,6 +17,7 @@ export async function PUT(request: NextRequest) {
   try {
     const result = await apiFetch("/v1/auth/change-password", { method: "PUT", body, token });
     cookieStore.delete(SESSION_COOKIE);
+    cookieStore.delete(REFRESH_COOKIE);
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     if (error instanceof ApiError) {

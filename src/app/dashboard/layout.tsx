@@ -1,106 +1,117 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { LayoutGrid, Puzzle, UserCircle, UserPlus } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { Building2, LayoutGrid, Monitor, Puzzle, UserCircle, UserPlus, UsersRound } from "lucide-react";
+import { ModuleIcon } from "@/components/module-icon";
+import { MODULE_HOME, MODULES } from "@/lib/modules";
+import { getCurrentAccount, getModules, getSessionToken, isStaff } from "@/lib/server-session";
 import { LogoutButton } from "./logout-button";
+import { NavLink } from "./nav-link";
 
-const SESSION_COOKIE = "simplifyerp_session";
-
-const MODULE_LABELS: Record<string, string> = {
-  DIGITAL_MENU: "Cardápio Digital",
-  POS: "PDV",
-  INVENTORY: "Estoque",
-  FINANCE: "Financeiro",
-  FISCAL_REPORTS: "Fiscal e Relatórios",
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: "Super admin · Simplify",
+  consultant: "Consultor · Simplify",
+  owner: "Admin do negócio",
+  operator: "Operador",
 };
 
-interface ModuleStatus {
-  module: string;
-  enabled: boolean;
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="px-3 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone-500">{children}</p>;
 }
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const token = await getSessionToken();
+  const account = await getCurrentAccount(token);
+  const staff = isStaff(account);
+  const isOwner = account?.role === "owner";
 
-  let enabledModules: ModuleStatus[] = [];
-  let isSuperAdmin = false;
-
-  if (token) {
-    try {
-      const { modules } = await apiFetch<{ modules: ModuleStatus[] }>("/v1/establishment/modules", { token });
-      enabledModules = modules.filter((m) => m.enabled);
-    } catch {
-      enabledModules = [];
-    }
-
-    try {
-      const { account } = await apiFetch<{ account: { role: string } }>("/v1/auth/me", { token });
-      isSuperAdmin = account.role === "super_admin";
-    } catch {
-      isSuperAdmin = false;
-    }
-  }
+  // Para operadores, `accessible` já vem limitado aos módulos da estação deles.
+  const modules = staff ? [] : await getModules(token);
 
   return (
     <div className="min-h-screen flex bg-stone-950 text-paper">
-      <aside className="w-64 shrink-0 border-r border-white/10 flex flex-col p-6">
-        <Link href="/" className="inline-flex items-center gap-1 mb-10">
+      <aside className="w-64 shrink-0 border-r border-white/10 flex flex-col p-6 print:hidden">
+        <Link href="/" className="inline-flex items-center gap-1 mb-8">
           <span className="font-sans font-bold text-lg text-paper">Simplify</span>
           <span className="font-display italic font-medium text-lg text-amber-400">ERP</span>
         </Link>
 
         <nav className="flex-1 space-y-1 text-sm">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-stone-300 hover:text-paper hover:bg-white/5 transition-colors"
-          >
+          <NavLink href="/dashboard" exact>
             <LayoutGrid className="w-4 h-4" />
             Visão geral
-          </Link>
+          </NavLink>
 
-          {enabledModules.map(({ module }) => (
-            <span
-              key={module}
-              className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-stone-500 cursor-default"
-              title="Módulo habilitado — tela ainda não implementada"
-            >
-              <Puzzle className="w-4 h-4" />
-              {MODULE_LABELS[module] ?? module}
-            </span>
-          ))}
-
-          <Link
-            href="/dashboard/modulos"
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-stone-300 hover:text-paper hover:bg-white/5 transition-colors"
-          >
-            <Puzzle className="w-4 h-4" />
-            Módulos
-          </Link>
-
-          {isSuperAdmin && (
-            <Link
-              href="/dashboard/tenants/novo"
-              className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-stone-300 hover:text-paper hover:bg-white/5 transition-colors"
-            >
-              <UserPlus className="w-4 h-4" />
-              Novo tenant
-            </Link>
+          {staff && (
+            <>
+              <SectionLabel>Simplify</SectionLabel>
+              <NavLink href="/dashboard/clientes">
+                <Building2 className="w-4 h-4" />
+                Clientes
+              </NavLink>
+              <NavLink href="/dashboard/tenants/novo">
+                <UserPlus className="w-4 h-4" />
+                Novo cliente
+              </NavLink>
+              {account?.role === "super_admin" && (
+                <NavLink href="/dashboard/consultores">
+                  <UsersRound className="w-4 h-4" />
+                  Consultores
+                </NavLink>
+              )}
+            </>
           )}
 
-          <Link
-            href="/dashboard/conta"
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-stone-300 hover:text-paper hover:bg-white/5 transition-colors"
-          >
+          {modules.some((m) => m.accessible) && <SectionLabel>Módulos</SectionLabel>}
+          {modules
+            .filter((m) => m.accessible)
+            .map(({ module }) => {
+              const href = MODULE_HOME[module];
+              return href ? (
+                <NavLink key={module} href={href}>
+                  <ModuleIcon module={module} className="w-4 h-4" />
+                  {MODULES[module].name}
+                </NavLink>
+              ) : (
+                <span
+                  key={module}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-stone-600 cursor-default"
+                  title="Módulo ativo — telas chegam em breve"
+                >
+                  <ModuleIcon module={module} className="w-4 h-4" />
+                  {MODULES[module].name}
+                  <span className="ml-auto text-[10px] uppercase tracking-wider">em breve</span>
+                </span>
+              );
+            })}
+
+          <SectionLabel>Configurações</SectionLabel>
+          {isOwner && (
+            <>
+              <NavLink href="/dashboard/estacoes">
+                <Monitor className="w-4 h-4" />
+                Estações e operadores
+              </NavLink>
+              <NavLink href="/dashboard/modulos">
+                <Puzzle className="w-4 h-4" />
+                Módulos
+              </NavLink>
+            </>
+          )}
+          <NavLink href="/dashboard/conta">
             <UserCircle className="w-4 h-4" />
             Minha conta
-          </Link>
+          </NavLink>
         </nav>
 
+        {account && (
+          <div className="mb-3 px-3 text-xs truncate" title={account.email}>
+            <p className="text-stone-300 truncate">{account.name}</p>
+            <p className="text-stone-500">{ROLE_LABELS[account.role] ?? account.role}</p>
+          </div>
+        )}
         <LogoutButton />
       </aside>
 
-      <main className="flex-1 p-8">{children}</main>
+      <main className="flex-1 min-w-0 p-8 print:p-0">{children}</main>
     </div>
   );
 }

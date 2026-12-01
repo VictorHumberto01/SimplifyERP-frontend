@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import { MODULE_KEYS, MODULES, type ModuleKey } from "@/lib/modules";
 
 interface CreatedTenant {
   account: { name: string; email: string };
@@ -16,6 +17,8 @@ export default function NovoTenantPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [establishmentName, setEstablishmentName] = useState("");
+  // Módulos liberados no plano do cliente (padrão: escopo do MVP).
+  const [modules, setModules] = useState<ModuleKey[]>(["DIGITAL_MENU", "POS"]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedTenant | null>(null);
@@ -28,7 +31,7 @@ export default function NovoTenantPage() {
     const response = await fetch("/api/admin/tenants", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ownerName, email, password, establishmentName }),
+      body: JSON.stringify({ ownerName, email, password, establishmentName, modules }),
     });
 
     const data = await response.json().catch(() => null);
@@ -49,18 +52,19 @@ export default function NovoTenantPage() {
     setEmail("");
     setPassword("");
     setEstablishmentName("");
+    setModules(["DIGITAL_MENU", "POS"]);
   }
 
   return (
     <div className="max-w-lg">
-      <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-stone-400 hover:text-paper mb-6">
+      <Link href="/dashboard/clientes" className="inline-flex items-center gap-2 text-sm text-stone-400 hover:text-paper mb-6">
         <ArrowLeft className="w-4 h-4" />
-        Voltar ao painel
+        Voltar aos clientes
       </Link>
 
-      <h1 className="font-display text-3xl mb-2">Novo tenant</h1>
+      <h1 className="font-display text-3xl mb-2">Novo cliente</h1>
       <p className="text-stone-400 text-sm mb-8">
-        Cadastre um novo cliente (tenant + dono). Só super admins podem criar contas — não há cadastro público.
+        Cadastre um negócio (loja, mercado, restaurante…) e o admin dele. Só a equipe Simplify cria clientes — não há cadastro público.
       </p>
 
       <div className="rounded-2xl p-6 sm:p-8 bg-stone-900/90 border border-white/10 shadow-xl">
@@ -70,7 +74,7 @@ export default function NovoTenantPage() {
               <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h2 className="font-display text-xl">Tenant criado com sucesso</h2>
+              <h2 className="font-display text-xl">Cliente criado com sucesso</h2>
             </div>
 
             <p className="text-sm text-stone-400">
@@ -105,7 +109,7 @@ export default function NovoTenantPage() {
               onClick={reset}
               className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 text-paper text-sm font-semibold transition-colors"
             >
-              Cadastrar outro tenant
+              Cadastrar outro cliente
             </button>
           </div>
         ) : (
@@ -133,7 +137,7 @@ export default function NovoTenantPage() {
                 required
                 value={establishmentName}
                 onChange={(e) => setEstablishmentName(e.target.value)}
-                placeholder="Bistrô da Maria"
+                placeholder="Mercado Bom Preço"
                 className="w-full rounded-xl bg-stone-950 border border-white/10 px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition-colors"
               />
             </div>
@@ -167,6 +171,33 @@ export default function NovoTenantPage() {
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-300 mb-1.5">
+                Módulos liberados no plano
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {MODULE_KEYS.map((module) => {
+                  const selected = modules.includes(module);
+                  return (
+                    <button
+                      key={module}
+                      type="button"
+                      onClick={() => setModules(selected ? modules.filter((m) => m !== module) : [...modules, module])}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                        selected
+                          ? "bg-emerald-500/15 border-emerald-500/60 text-emerald-200"
+                          : "border-white/10 text-stone-400 hover:text-paper"
+                      }`}
+                    >
+                      {selected && "✓ "}
+                      {MODULES[module].name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-xs text-stone-500">Dá para liberar ou retirar depois em Clientes.</p>
+            </div>
+
             {error && <p className="text-sm text-red-400">{error}</p>}
 
             <button
@@ -177,11 +208,11 @@ export default function NovoTenantPage() {
               {loading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Criando tenant...</span>
+                  <span>Criando cliente...</span>
                 </>
               ) : (
                 <>
-                  <span>Criar tenant</span>
+                  <span>Criar cliente</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </>
               )}

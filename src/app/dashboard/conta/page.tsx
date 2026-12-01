@@ -4,8 +4,8 @@ import { ErrorBanner } from "@/components/error-banner";
 import { ChangePasswordForm } from "./change-password-form";
 import { MfaSetup } from "./mfa-setup";
 import { SessionsList } from "./sessions-list";
+import { SESSION_COOKIE } from "@/lib/session";
 
-const SESSION_COOKIE = "simplifyerp_session";
 
 interface Account {
   id: string;
