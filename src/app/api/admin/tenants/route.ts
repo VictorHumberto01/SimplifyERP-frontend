@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
+import { SESSION_COOKIE } from "@/lib/session";
 
-const SESSION_COOKIE = "simplifyerp_session";
 
 interface CreateTenantResponse {
   account: { id: string; name: string; email: string; role: string };
@@ -11,8 +11,8 @@ interface CreateTenantResponse {
   tokens: { accessToken: string; refreshToken: string };
 }
 
-// Só o super admin cria tenants (modelo de consultoria) — o backend também
-// reforça isso em SignupService. Não altera o cookie de sessão de quem chama:
+// Só a equipe Simplify (super admin ou consultor) cria clientes (modelo de
+// consultoria) — o backend reforça isso em SignupService. Não altera o cookie de sessão de quem chama:
 // quem está criando é o admin, não o dono recém-criado.
 export async function POST(request: NextRequest) {
   const body = await request.json();

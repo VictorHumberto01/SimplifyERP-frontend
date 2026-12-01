@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-
-const SESSION_COOKIE = "simplifyerp_session";
+import { accessCookieOptions, REFRESH_COOKIE, refreshCookieOptions, SESSION_COOKIE } from "@/lib/session";
 
 interface LoginResponse {
   mfaRequired: boolean;
@@ -30,12 +29,9 @@ export async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
-    cookieStore.set(SESSION_COOKIE, result.tokens.accessToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-    });
+    cookieStore.set(SESSION_COOKIE, result.tokens.accessToken, accessCookieOptions);
+    // O refresh token permite renovar a sessão sem novo login (ver src/proxy.ts).
+    cookieStore.set(REFRESH_COOKIE, result.tokens.refreshToken, refreshCookieOptions);
 
     return NextResponse.json({ mfaRequired: false, account: result.account }, { status: 200 });
   } catch (error) {
