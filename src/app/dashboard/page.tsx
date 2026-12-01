@@ -4,7 +4,8 @@ import { ModuleIcon } from "@/components/module-icon";
 import { apiFetch } from "@/lib/api";
 import { MODULE_HOME, MODULES, type ModuleKey, type ModuleStatus } from "@/lib/modules";
 import { getCurrentAccount, getModules, getSessionToken, isStaff, type CurrentAccount } from "@/lib/server-session";
-import type { KitchenOrder, Menu, TenantSummary } from "@/lib/types";
+import type { KitchenOrder, Menu, PosSummary, Product, TenantSummary } from "@/lib/types";
+import { formatBRL } from "@/lib/format";
 
 /** Resumo curto de cada módulo para o card da visão geral. */
 async function moduleSummary(module: ModuleKey, token: string | undefined): Promise<string | null> {
@@ -16,6 +17,16 @@ async function moduleSummary(module: ModuleKey, token: string | undefined): Prom
       ]);
       const inProgress = orders.length === 1 ? "1 pedido em andamento" : `${orders.length} pedidos em andamento`;
       return `${inProgress} · cardápio ${menu.published ? "publicado" : "em rascunho"}`;
+    }
+    if (module === "POS") {
+      const { summary } = await apiFetch<{ summary: PosSummary }>("/v1/pos/summary", { token });
+      const open = summary.openCount === 1 ? "1 venda aberta" : `${summary.openCount} vendas abertas`;
+      return `${open} · ${formatBRL(summary.totalCents)} vendidos hoje`;
+    }
+    if (module === "INVENTORY") {
+      const { products } = await apiFetch<{ products: Product[] }>("/v1/inventory/products", { token });
+      const low = products.filter((p) => p.lowStock).length;
+      return `${products.length} ${products.length === 1 ? "produto" : "produtos"}${low ? ` · ${low} abaixo do mínimo` : ""}`;
     }
   } catch {
     return null;
@@ -89,15 +100,15 @@ async function StaffOverview({ account, token }: { account: CurrentAccount; toke
         title="Clientes"
         description={
           clients === null
-            ? "Restaurantes atendidos e módulos liberados no plano de cada um."
-            : `${clients} ${clients === 1 ? "restaurante atendido" : "restaurantes atendidos"} · libere módulos do plano.`
+            ? "Negócios atendidos e módulos liberados no plano de cada um."
+            : `${clients} ${clients === 1 ? "cliente atendido" : "clientes atendidos"} · libere módulos do plano.`
         }
       />
       <ShortcutCard
         href="/dashboard/tenants/novo"
         icon={<UserPlus className="w-5 h-5" />}
         title="Novo cliente"
-        description="Cadastre um restaurante, o admin dele e os módulos do plano."
+        description="Cadastre um negócio, o admin dele e os módulos do plano."
       />
       {account.role === "super_admin" && (
         <ShortcutCard
@@ -159,7 +170,7 @@ export default async function DashboardPage() {
               para começar.
             </>
           ) : (
-            "Nenhum módulo disponível para esta estação. Fale com o admin do restaurante."
+            "Nenhum módulo disponível para esta conta. Fale com o administrador do negócio."
           )}
         </div>
       ) : (

@@ -6,6 +6,9 @@ import { Lock, UserRound } from "lucide-react";
 import { ModuleIcon } from "@/components/module-icon";
 import { MODULES, type ModuleKey } from "@/lib/modules";
 import { KitchenBoard, type BoardResponse } from "../dashboard/cardapio-digital/pedidos/kitchen-board";
+import { PosBoard, type PosBoardData } from "../dashboard/pdv/pos-board";
+import { ProductsManager } from "../dashboard/estoque/products-manager";
+import type { Product } from "@/lib/types";
 import { useClock } from "./use-clock";
 
 export interface TerminalStation {
@@ -24,10 +27,14 @@ export function TerminalShell({
   station,
   operatorName,
   kitchenBoard,
+  posBoard,
+  products,
 }: {
   station: TerminalStation;
   operatorName: string;
   kitchenBoard: BoardResponse | null;
+  posBoard: PosBoardData | null;
+  products: Product[] | null;
 }) {
   const router = useRouter();
   const clock = useClock();
@@ -83,10 +90,14 @@ export function TerminalShell({
       <main className="flex-1 min-h-0 p-6">
         {!active ? (
           <p className="pt-20 text-center text-stone-400">
-            Nenhum módulo ativo nesta estação. Fale com o admin do restaurante.
+            Nenhum módulo ativo nesta estação. Fale com o administrador do negócio.
           </p>
         ) : active === "DIGITAL_MENU" && kitchenBoard ? (
           <KitchenBoard initialBoard={kitchenBoard} canConfigure={false} apiBase="/api/terminal/app" />
+        ) : active === "POS" && posBoard ? (
+          <PosBoard initialData={posBoard} apiBase="/api/terminal/app" />
+        ) : active === "INVENTORY" && products ? (
+          <ProductsManager initialProducts={products} canDelete={false} apiBase="/api/terminal/app" />
         ) : (
           <div className="pt-20 text-center">
             <ModuleIcon module={active} className="w-10 h-10 mx-auto mb-4 text-stone-600" />

@@ -95,3 +95,111 @@ export function groupByCategory<T extends { category: string | null }>(items: T[
   }
   return [...groups.entries()].map(([category, groupItems]) => ({ category, items: groupItems }));
 }
+
+// ---------------------------------------------------------------------------
+// PDV
+// ---------------------------------------------------------------------------
+
+export type PaymentMethod = "CASH" | "CREDIT_CARD" | "DEBIT_CARD" | "PIX" | "VOUCHER" | "OTHER";
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: "Dinheiro",
+  CREDIT_CARD: "Crédito",
+  DEBIT_CARD: "Débito",
+  PIX: "Pix",
+  VOUCHER: "Vale-refeição",
+  OTHER: "Outro",
+};
+
+export interface PosTabItem {
+  id: string;
+  menuItemId: string | null;
+  name: string;
+  unitPriceCents: number;
+  quantity: number;
+  subtotalCents: number;
+  notes: string | null;
+  source: "MANUAL" | "DIGITAL_MENU";
+  orderNumber: number | null;
+}
+
+export interface PosPayment {
+  id: string;
+  method: PaymentMethod;
+  amountCents: number;
+  receivedCents: number | null;
+  changeCents: number;
+  createdAt: string;
+}
+
+export interface PosTab {
+  id: string;
+  number: number;
+  label: string;
+  tableId: string | null;
+  status: "OPEN" | "CLOSED" | "CANCELED";
+  fromDigitalMenu: boolean;
+  items: PosTabItem[];
+  discount: { type: "PERCENT" | "AMOUNT"; value: number } | null;
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  paidCents: number;
+  remainingCents: number;
+  payments: PosPayment[];
+  openedAt: string;
+  closedAt: string | null;
+}
+
+/** Item vendável: produto do Estoque ou item do Cardápio Digital (conforme os módulos ativos). */
+export interface PosCatalogItem {
+  source: "INVENTORY" | "MENU";
+  id: string;
+  name: string;
+  category: string | null;
+  priceCents: number;
+  sku: string | null;
+  barcode: string | null;
+  unit: string | null;
+  stockQuantity: number | null;
+}
+
+export interface PosCatalog {
+  sources: { inventory: boolean; menu: boolean };
+  items: PosCatalogItem[];
+}
+
+// ---------------------------------------------------------------------------
+// Estoque
+// ---------------------------------------------------------------------------
+
+export const PRODUCT_UNITS = ["UN", "KG", "G", "L", "ML", "CX", "PCT", "DZ", "M"] as const;
+
+export interface Product {
+  id: string;
+  name: string;
+  sku: string | null;
+  barcode: string | null;
+  category: string | null;
+  unit: (typeof PRODUCT_UNITS)[number];
+  priceCents: number;
+  costCents: number | null;
+  trackStock: boolean;
+  stockQuantity: number;
+  minStock: number;
+  lowStock: boolean;
+  active: boolean;
+}
+
+export interface PosSummary {
+  businessDate: string;
+  closedCount: number;
+  openCount: number;
+  canceledCount: number;
+  totalCents: number;
+  discountCents: number;
+  averageTicketCents: number;
+  changeCents: number;
+  byMethod: Record<PaymentMethod, number>;
+  closedTabs: PosTab[];
+}

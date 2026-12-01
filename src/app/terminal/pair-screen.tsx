@@ -43,8 +43,8 @@ export function PairScreen({ disconnected = false }: { disconnected?: boolean })
         <h1 className="font-display text-3xl mb-3">Configurar estação de trabalho</h1>
         <p className="text-sm text-stone-400 mb-8">
           {disconnected
-            ? "Este computador foi desconectado da estação. Peça ao admin do restaurante um novo código de pareamento."
-            : "Digite o código de pareamento gerado pelo admin do restaurante em Estações e operadores."}
+            ? "Este computador foi desconectado da estação. Peça ao administrador do negócio um novo código de pareamento."
+            : "Digite o código de pareamento gerado pelo administrador em Estações e operadores."}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">

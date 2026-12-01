@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { apiFetch, ApiError } from "@/lib/api";
 import { DEVICE_COOKIE, readTokenClaim, TERMINAL_SESSION_COOKIE } from "@/lib/session";
 import type { BoardResponse } from "../dashboard/cardapio-digital/pedidos/kitchen-board";
+import type { PosBoardData } from "../dashboard/pdv/pos-board";
+import type { PosCatalog, PosTab, Product } from "@/lib/types";
 import { PairScreen } from "./pair-screen";
 import { PinScreen } from "./pin-screen";
 import { TerminalShell, type TerminalStation } from "./terminal-shell";
@@ -50,5 +52,30 @@ export default async function TerminalPage() {
     kitchenBoard = await apiFetch<BoardResponse>("/v1/kitchen/board", { token: sessionToken }).catch(() => null);
   }
 
-  return <TerminalShell station={station} operatorName={operator.name} kitchenBoard={kitchenBoard} />;
+  let posBoard: PosBoardData | null = null;
+  if (station.modules.includes("POS")) {
+    posBoard = await Promise.all([
+      apiFetch<{ tabs: PosTab[] }>("/v1/pos/tabs", { token: sessionToken }),
+      apiFetch<PosCatalog>("/v1/pos/catalog", { token: sessionToken }),
+    ])
+      .then(([{ tabs }, catalog]) => ({ tabs, catalog }))
+      .catch(() => null);
+  }
+
+  let products: Product[] | null = null;
+  if (station.modules.includes("INVENTORY")) {
+    products = await apiFetch<{ products: Product[] }>("/v1/inventory/products", { token: sessionToken })
+      .then((r) => r.products)
+      .catch(() => null);
+  }
+
+  return (
+    <TerminalShell
+      station={station}
+      operatorName={operator.name}
+      kitchenBoard={kitchenBoard}
+      posBoard={posBoard}
+      products={products}
+    />
+  );
 }

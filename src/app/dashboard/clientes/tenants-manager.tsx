@@ -45,7 +45,7 @@ export function TenantsManager({ initialTenants }: { initialTenants: TenantSumma
     <div className="max-w-5xl">
       <PageHeader
         title="Clientes"
-        description="Libere ou retire módulos do plano de cada restaurante. O admin do restaurante liga e desliga entre os liberados."
+        description="Libere ou retire módulos do plano de cada cliente. O admin do negócio liga e desliga entre os liberados."
         actions={
           <Link
             href="/dashboard/tenants/novo"
@@ -62,7 +62,7 @@ export function TenantsManager({ initialTenants }: { initialTenants: TenantSumma
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por restaurante ou dono"
+          placeholder="Buscar por negócio ou dono"
           className="w-full rounded-xl bg-stone-950 border border-white/10 pl-9 pr-3 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-500"
         />
       </div>

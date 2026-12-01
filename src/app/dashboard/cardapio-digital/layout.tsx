@@ -1,7 +1,15 @@
 import { UtensilsCrossed } from "lucide-react";
 import { ErrorBanner } from "@/components/error-banner";
 import { getCurrentAccount, getModules, getSessionToken } from "@/lib/server-session";
-import { ModuleTabs } from "./module-tabs";
+import { ModuleTabs } from "@/components/module-tabs";
+
+const BASE = "/dashboard/cardapio-digital";
+const TABS = [
+  { href: BASE, label: "Visão geral", exact: true },
+  { href: `${BASE}/pedidos`, label: "Pedidos" },
+  { href: `${BASE}/cardapio`, label: "Cardápio" },
+  { href: `${BASE}/mesas`, label: "Mesas e QR Codes" },
+];
 
 /** Área do módulo Cardápio Digital: cabeçalho do módulo + abas das suas telas. */
 export default async function DigitalMenuLayout({ children }: { children: React.ReactNode }) {
@@ -33,7 +41,7 @@ export default async function DigitalMenuLayout({ children }: { children: React.
           <UtensilsCrossed className="w-3.5 h-3.5" />
           Cardápio Digital
         </p>
-        <ModuleTabs />
+        <ModuleTabs tabs={TABS} ariaLabel="Seções do Cardápio Digital" />
       </div>
       {children}
     </div>

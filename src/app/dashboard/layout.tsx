@@ -9,7 +9,7 @@ import { NavLink } from "./nav-link";
 const ROLE_LABELS: Record<string, string> = {
   super_admin: "Super admin · Simplify",
   consultant: "Consultor · Simplify",
-  owner: "Admin do restaurante",
+  owner: "Admin do negócio",
   operator: "Operador",
 };
 

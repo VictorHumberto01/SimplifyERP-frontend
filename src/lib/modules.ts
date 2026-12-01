@@ -4,7 +4,7 @@ export interface ModuleStatus {
   module: ModuleKey;
   /** Liberado pela Simplify (consultor) para o cliente. */
   allowed: boolean;
-  /** Ligado pelo dono do restaurante. */
+  /** Ligado pelo dono do negócio. */
   enabled: boolean;
   /** Funcionando: liberado e ligado. */
   active: boolean;
@@ -15,7 +15,7 @@ export interface ModuleStatus {
 export const MODULES: Record<ModuleKey, { name: string; description: string }> = {
   DIGITAL_MENU: { name: "Cardápio Digital", description: "Cardápio por QR Code e pedidos direto da mesa." },
   POS: { name: "PDV", description: "Frente de caixa: itens, descontos, pagamento." },
-  INVENTORY: { name: "Estoque & Insumos", description: "Ficha técnica, baixa automática, curva ABC." },
+  INVENTORY: { name: "Estoque", description: "Produtos, entradas, acertos e baixa automática nas vendas." },
   FINANCE: { name: "Gestão Financeira", description: "Contas a pagar/receber, fluxo de caixa." },
   FISCAL_REPORTS: { name: "Fiscal e Relatórios", description: "Emissão de notas fiscais e relatórios." },
 };
@@ -25,4 +25,6 @@ export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
 /** Área de cada módulo no painel. Módulos sem entrada ainda não têm telas. */
 export const MODULE_HOME: Partial<Record<ModuleKey, string>> = {
   DIGITAL_MENU: "/dashboard/cardapio-digital",
+  POS: "/dashboard/pdv",
+  INVENTORY: "/dashboard/estoque",
 };

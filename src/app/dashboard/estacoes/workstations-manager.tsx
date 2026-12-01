@@ -384,7 +384,7 @@ export function WorkstationsManager({
     <div className="max-w-5xl space-y-10">
       <PageHeader
         title="Estações e operadores"
-        description="Cada estação é um computador do restaurante (Caixa 1, Cozinha, Bar…) que carrega os módulos escolhidos. Você conecta o computador uma vez com um código; no dia a dia o operador só digita o PIN dele para usar a estação."
+        description="Cada estação é um computador do seu negócio (Caixa 1, Balcão, Estoque, Cozinha…) que carrega os módulos escolhidos. Você conecta o computador uma vez com um código; no dia a dia o operador só digita o PIN dele para usar a estação."
       />
 
       <InlineError message={error} />
@@ -406,7 +406,7 @@ export function WorkstationsManager({
                     maxLength={40}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Caixa 1, Cozinha, Bar…"
+                    placeholder="Caixa 1, Balcão, Estoque…"
                     className={inputClass}
                   />
                 </div>

@@ -40,7 +40,7 @@ export function ConsultantsManager({ initialConsultants }: { initialConsultants:
     <div className="max-w-3xl">
       <PageHeader
         title="Consultores"
-        description="Equipe da Simplify que atende os restaurantes: cria clientes e libera módulos do plano de cada um."
+        description="Equipe da Simplify que atende os clientes: cria clientes e libera módulos do plano de cada um."
       />
 
       <Card className="p-5 mb-8">

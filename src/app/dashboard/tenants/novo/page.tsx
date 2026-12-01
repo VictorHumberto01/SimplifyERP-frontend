@@ -64,7 +64,7 @@ export default function NovoTenantPage() {
 
       <h1 className="font-display text-3xl mb-2">Novo cliente</h1>
       <p className="text-stone-400 text-sm mb-8">
-        Cadastre um restaurante e o admin dele. Só a equipe Simplify cria clientes — não há cadastro público.
+        Cadastre um negócio (loja, mercado, restaurante…) e o admin dele. Só a equipe Simplify cria clientes — não há cadastro público.
       </p>
 
       <div className="rounded-2xl p-6 sm:p-8 bg-stone-900/90 border border-white/10 shadow-xl">
@@ -137,7 +137,7 @@ export default function NovoTenantPage() {
                 required
                 value={establishmentName}
                 onChange={(e) => setEstablishmentName(e.target.value)}
-                placeholder="Bistrô da Maria"
+                placeholder="Mercado Bom Preço"
                 className="w-full rounded-xl bg-stone-950 border border-white/10 px-4 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition-colors"
               />
             </div>

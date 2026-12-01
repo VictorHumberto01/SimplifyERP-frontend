@@ -3,21 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const BASE = "/dashboard/cardapio-digital";
+export interface ModuleTab {
+  href: string;
+  label: string;
+  /** Marca ativa só na rota exata (usado na aba "Visão geral" do módulo). */
+  exact?: boolean;
+}
 
-const TABS = [
-  { href: BASE, label: "Visão geral", exact: true },
-  { href: `${BASE}/pedidos`, label: "Pedidos" },
-  { href: `${BASE}/cardapio`, label: "Cardápio" },
-  { href: `${BASE}/mesas`, label: "Mesas e QR Codes" },
-];
-
-export function ModuleTabs() {
+/** Abas de navegação dentro da área de um módulo (cabeçalho do módulo). */
+export function ModuleTabs({ tabs, ariaLabel }: { tabs: ModuleTab[]; ariaLabel: string }) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b border-white/10 print:hidden" aria-label="Seções do Cardápio Digital">
-      {TABS.map((tab) => {
+    <nav className="flex gap-1 overflow-x-auto border-b border-white/10 print:hidden" aria-label={ariaLabel}>
+      {tabs.map((tab) => {
         const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
         return (
           <Link
