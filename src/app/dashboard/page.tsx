@@ -4,7 +4,7 @@ import { ModuleIcon } from "@/components/module-icon";
 import { apiFetch } from "@/lib/api";
 import { MODULE_HOME, MODULES, type ModuleKey, type ModuleStatus } from "@/lib/modules";
 import { getCurrentAccount, getModules, getSessionToken, isStaff, type CurrentAccount } from "@/lib/server-session";
-import type { KitchenOrder, Menu, PosSummary, Product, TenantSummary } from "@/lib/types";
+import type { BillingReport, KitchenOrder, Menu, Product, TenantSummary } from "@/lib/types";
 import { formatBRL } from "@/lib/format";
 
 /** Resumo curto de cada módulo para o card da visão geral. */
@@ -19,14 +19,16 @@ async function moduleSummary(module: ModuleKey, token: string | undefined): Prom
       return `${inProgress} · cardápio ${menu.published ? "publicado" : "em rascunho"}`;
     }
     if (module === "POS") {
-      const { summary } = await apiFetch<{ summary: PosSummary }>("/v1/pos/summary", { token });
-      const open = summary.openCount === 1 ? "1 venda aberta" : `${summary.openCount} vendas abertas`;
-      return `${open} · ${formatBRL(summary.totalCents)} vendidos hoje`;
+      const { report } = await apiFetch<{ report: BillingReport }>("/v1/pos/billing", { token });
+      const openCash = report.cashSessions.filter((c) => c.status === "OPEN").length;
+      const profit = report.grossProfitCents != null ? ` · lucro ${formatBRL(report.grossProfitCents)}` : "";
+      return `${formatBRL(report.netCents)} faturados hoje${profit} · ${openCash ? `${openCash} caixa(s) aberto(s)` : "caixas fechados"}`;
     }
     if (module === "INVENTORY") {
       const { products } = await apiFetch<{ products: Product[] }>("/v1/inventory/products", { token });
       const low = products.filter((p) => p.lowStock).length;
-      return `${products.length} ${products.length === 1 ? "produto" : "produtos"}${low ? ` · ${low} abaixo do mínimo` : ""}`;
+      const value = products.reduce((sum, p) => sum + (p.trackStock && p.stockQuantity > 0 && p.costCents != null ? p.stockQuantity * p.costCents : 0), 0);
+      return `${products.length} ${products.length === 1 ? "produto" : "produtos"} · ${formatBRL(value)} a custo${low ? ` · ${low} abaixo do mínimo` : ""}`;
     }
   } catch {
     return null;

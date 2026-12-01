@@ -6,7 +6,7 @@ import { getCurrentAccount, getModules, getSessionToken } from "@/lib/server-ses
 const BASE = "/dashboard/pdv";
 const TABS = [
   { href: BASE, label: "Caixa", exact: true },
-  { href: `${BASE}/resumo`, label: "Resumo do dia" },
+  { href: `${BASE}/faturamento`, label: "Faturamento" },
 ];
 
 /** Área do módulo PDV (frente de caixa). */

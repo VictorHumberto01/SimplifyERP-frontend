@@ -47,7 +47,10 @@ em algum lugar do código de marketing, é resquício e deve ser tratado como bu
     polling de segurança, sons via Web Audio em `kitchen-sounds.ts`, alertas de atenção/atraso configuráveis
     pelo dono, mute por aparelho no `localStorage`), `cardapio/` e `mesas/` (QR Codes com a lib `qrcode`).
   - `dashboard/pdv/` — módulo PDV: Caixa (`pos-board.tsx`: vendas abertas, catálogo com busca/leitor de código
-    de barras, desconto, pagamentos com troco, finalizar) e Resumo do dia. O catálogo vem dos módulos ativos
+    de barras, desconto, pagamentos com troco, finalizar) e Faturamento (`faturamento/`: líquido, CMV, lucro,
+    margem, quebras, caixas do dia e "Fechar o dia" com histórico; `resumo/` redireciona para lá).
+    **Caixa (turno):** `cash-bar.tsx` no topo do PDV (painel e terminal) — abrir com fundo de troco, suprimento,
+    sangria (PIN do admin fora do painel) e fechamento às cegas; sem caixa aberto não dá para receber. O catálogo vem dos módulos ativos
     (Estoque e/ou Cardápio Digital, ou só itens avulsos). Textos falam em "venda", nunca "comanda".
     Com vários terminais, cada um vê só as próprias vendas (e as compartilhadas, ex. da mesa); o painel vê todas
     com o nome do caixa (`showTerminal`). "Cancelar venda" pede o PIN do administrador fora do painel (`isAdmin`).
@@ -55,7 +58,11 @@ em algum lugar do código de marketing, é resquício e deve ser tratado como bu
     destaque, lançar o primeiro item já abre a venda, ao finalizar fica "Caixa livre"); com duas ou mais vendas
     abertas ao mesmo tempo (mesas/balcão) vira caixa de restaurante, com a lista de vendas. A troca é automática.
     Estorno de pagamento também pede o PIN do administrador fora do painel.
-  - `dashboard/estoque/` — módulo Estoque: produtos, entradas, acertos, filtro "abaixo do mínimo".
+  - `dashboard/estoque/` — módulo Estoque: Produtos (custo médio, margem, marca, fornecedor, estoque ideal,
+    entrada/acerto/perda/consumo), `compras/` (rascunho → lançar; `?sugestao=` abre a compra pela reposição),
+    `fornecedores/`, `movimentacoes/` (kardex, filtros por GET), `inventario/` (contagem às cegas) e
+    `relatorios/` (posição valorizada, ABC, sugestão de compra, parados). Campos com largura fixa usam
+    `inputBaseClass` (o `inputClass` tem `w-full`).
   - Simplify: `dashboard/clientes/` (liberar módulos por cliente), `dashboard/tenants/novo/`,
     `dashboard/consultores/` (só `super_admin`).
   - Dono: `dashboard/estacoes/` (estações de trabalho: módulos, pareamento do computador e operadores com PIN),

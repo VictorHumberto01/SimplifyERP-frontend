@@ -183,14 +183,156 @@ export interface Product {
   sku: string | null;
   barcode: string | null;
   category: string | null;
+  brand: string | null;
+  supplierId: string | null;
   unit: (typeof PRODUCT_UNITS)[number];
   priceCents: number;
+  /** Custo médio ponderado (atualizado a cada compra lançada). */
   costCents: number | null;
+  lastPurchaseCostCents: number | null;
+  marginPercent: number | null;
   trackStock: boolean;
   stockQuantity: number;
   minStock: number;
+  /** Estoque ideal: base da sugestão de compra. */
+  maxStock: number | null;
   lowStock: boolean;
   active: boolean;
+}
+
+export type StockMovementType =
+  | "IN"
+  | "PURCHASE"
+  | "ADJUSTMENT"
+  | "INVENTORY_COUNT"
+  | "LOSS"
+  | "INTERNAL_USE"
+  | "SALE"
+  | "SALE_REVERSAL";
+
+export const MOVEMENT_LABELS: Record<StockMovementType, string> = {
+  IN: "Entrada manual",
+  PURCHASE: "Compra",
+  ADJUSTMENT: "Acerto",
+  INVENTORY_COUNT: "Inventário",
+  LOSS: "Perda / avaria",
+  INTERNAL_USE: "Consumo interno",
+  SALE: "Venda",
+  SALE_REVERSAL: "Estorno de venda",
+};
+
+export interface StockMovement {
+  id: string;
+  productId?: string;
+  type: StockMovementType;
+  quantity: number;
+  balanceAfter: number;
+  unitCostCents: number | null;
+  unitPriceCents: number | null;
+  reason: string | null;
+  referenceId: string | null;
+  createdAt: string;
+}
+
+export type ProductNames = Record<string, { name: string; unit: string; stockQuantity: number }>;
+
+export interface Supplier {
+  id: string;
+  name: string;
+  document: string | null;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  notes: string | null;
+  active: boolean;
+}
+
+export type PurchaseStatus = "DRAFT" | "POSTED" | "CANCELED";
+
+export interface PurchaseEntry {
+  id: string;
+  supplierId: string | null;
+  documentNumber: string | null;
+  issuedAt: string | null;
+  status: PurchaseStatus;
+  notes: string | null;
+  items: { id: string; productId: string; quantity: number; unitCostCents: number }[];
+  totalCents: number;
+  createdAt: string;
+  postedAt: string | null;
+}
+
+export type CountStatus = "OPEN" | "FINISHED" | "CANCELED";
+
+export interface InventoryCount {
+  id: string;
+  status: CountStatus;
+  notes: string | null;
+  items: { id: string; productId: string; expectedQuantity: number | null; countedQuantity: number | null }[];
+  totalItems: number;
+  countedItems: number;
+  differences: number;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Caixa (turno do terminal) e faturamento
+// ---------------------------------------------------------------------------
+
+export type AmountsByMethod = Partial<Record<PaymentMethod, number>>;
+
+export interface CashSession {
+  id: string;
+  workstationId: string | null;
+  workstationName: string;
+  businessDate: string;
+  status: "OPEN" | "CLOSED";
+  openingFloatCents: number;
+  suppliesCents: number;
+  withdrawalsCents: number;
+  /** Null no terminal enquanto aberto (fechamento às cegas). */
+  paymentsByMethod: AmountsByMethod | null;
+  expected: AmountsByMethod | null;
+  counted: AmountsByMethod | null;
+  differenceCents: number | null;
+  closingNotes: string | null;
+  movements: { id: string; type: "SUPPLY" | "WITHDRAWAL"; amountCents: number; reason: string | null; authorized: boolean; createdAt: string }[];
+  openedAt: string;
+  closedAt: string | null;
+}
+
+export interface BillingReport {
+  businessDate: string;
+  salesCount: number;
+  openCount: number;
+  canceledCount: number;
+  canceledCents: number;
+  grossCents: number;
+  discountCents: number;
+  netCents: number;
+  averageTicketCents: number;
+  changeCents: number;
+  byMethod: Record<PaymentMethod, number>;
+  inventoryActive: boolean;
+  costCents: number | null;
+  itemsWithoutCost: number;
+  untrackedRevenueCents: number;
+  grossProfitCents: number | null;
+  marginPercent: number | null;
+  byWorkstation: { workstationId: string | null; name: string; salesCount: number; netCents: number; costCents: number }[];
+  byHour: { hour: number; salesCount: number; netCents: number }[];
+  topItems: { key: string; name: string; productId: string | null; quantity: number; revenueCents: number }[];
+  cashSessions: CashSession[];
+  closing: { id: string; closedAt: string; closedById: string | null } | null;
+}
+
+export interface DailyClosing {
+  id: string;
+  businessDate: string;
+  snapshot: Omit<BillingReport, "closing">;
+  closedById: string | null;
+  closedAt: string;
 }
 
 export interface PosSummary {

@@ -14,8 +14,8 @@ export interface ModuleStatus {
 
 export const MODULES: Record<ModuleKey, { name: string; description: string }> = {
   DIGITAL_MENU: { name: "Cardápio Digital", description: "Cardápio por QR Code e pedidos direto da mesa." },
-  POS: { name: "PDV", description: "Frente de caixa: itens, descontos, pagamento." },
-  INVENTORY: { name: "Estoque", description: "Produtos, entradas, acertos e baixa automática nas vendas." },
+  POS: { name: "PDV", description: "Frente de caixa, controle de caixa e faturamento do dia." },
+  INVENTORY: { name: "Estoque", description: "Produtos, compras com custo médio, inventário e relatórios." },
   FINANCE: { name: "Gestão Financeira", description: "Contas a pagar/receber, fluxo de caixa." },
   FISCAL_REPORTS: { name: "Fiscal e Relatórios", description: "Emissão de notas fiscais e relatórios." },
 };

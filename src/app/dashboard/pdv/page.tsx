@@ -1,7 +1,7 @@
 import { ErrorBanner } from "@/components/error-banner";
 import { apiFetch, ApiError } from "@/lib/api";
 import { getCurrentAccount, getSessionToken } from "@/lib/server-session";
-import type { PosCatalog, PosTab } from "@/lib/types";
+import type { CashSession, PosCatalog, PosTab } from "@/lib/types";
 import { PosBoard, type PosBoardData } from "./pos-board";
 
 export default async function PosPage() {
@@ -11,11 +11,12 @@ export default async function PosPage() {
   let data: PosBoardData | null = null;
   let error: ApiError | null = null;
   try {
-    const [{ tabs, workstations }, catalog] = await Promise.all([
+    const [{ tabs, workstations }, catalog, { session }] = await Promise.all([
       apiFetch<{ tabs: PosTab[]; workstations: Record<string, string> }>("/v1/pos/tabs", { token }),
       apiFetch<PosCatalog>("/v1/pos/catalog", { token }),
+      apiFetch<{ session: CashSession | null }>("/v1/pos/cash", { token }),
     ]);
-    data = { tabs, catalog, workstations };
+    data = { tabs, catalog, workstations, cash: session };
   } catch (err) {
     error = err instanceof ApiError ? err : new ApiError("Não foi possível carregar o caixa.", 500);
   }

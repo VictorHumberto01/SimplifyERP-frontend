@@ -1,7 +1,10 @@
 import { Loader2 } from "lucide-react";
 
-export const inputClass =
-  "w-full rounded-xl bg-stone-950 border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition-colors disabled:opacity-60";
+/** Campo sem largura definida — para usar com uma largura fixa (ex.: `w-36`). */
+export const inputBaseClass =
+  "rounded-xl bg-stone-950 border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition-colors disabled:opacity-60";
+
+export const inputClass = `w-full ${inputBaseClass}`;
 
 export const labelClass = "block text-xs font-semibold uppercase tracking-wider text-stone-300 mb-1.5";
 

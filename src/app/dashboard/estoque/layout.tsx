@@ -1,6 +1,17 @@
 import { Boxes } from "lucide-react";
 import { ErrorBanner } from "@/components/error-banner";
+import { ModuleTabs } from "@/components/module-tabs";
 import { getCurrentAccount, getModules, getSessionToken } from "@/lib/server-session";
+
+const BASE = "/dashboard/estoque";
+const TABS = [
+  { href: BASE, label: "Produtos", exact: true },
+  { href: `${BASE}/compras`, label: "Compras" },
+  { href: `${BASE}/fornecedores`, label: "Fornecedores" },
+  { href: `${BASE}/movimentacoes`, label: "Movimentações" },
+  { href: `${BASE}/inventario`, label: "Inventário" },
+  { href: `${BASE}/relatorios`, label: "Relatórios" },
+];
 
 /** Área do módulo Estoque. */
 export default async function InventoryLayout({ children }: { children: React.ReactNode }) {
@@ -27,10 +38,13 @@ export default async function InventoryLayout({ children }: { children: React.Re
 
   return (
     <div className="space-y-6">
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400 pb-3 border-b border-white/10">
-        <Boxes className="w-3.5 h-3.5" />
-        Estoque
-      </p>
+      <div>
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400 mb-3">
+          <Boxes className="w-3.5 h-3.5" />
+          Estoque
+        </p>
+        <ModuleTabs tabs={TABS} ariaLabel="Seções do Estoque" />
+      </div>
       {children}
     </div>
   );
