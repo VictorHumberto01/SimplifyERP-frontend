@@ -41,6 +41,7 @@ export default async function EstacoesPage() {
       initialWorkstations={data.workstations}
       initialOperators={data.operators}
       allowedModules={data.modules.filter((m) => m.allowed)}
+      adminHasPin={Boolean(account?.hasPin)}
     />
   );
 }

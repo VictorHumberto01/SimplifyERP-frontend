@@ -181,6 +181,78 @@ function DevicePanel({
   );
 }
 
+/** PIN de administrador: autoriza ações sensíveis nos terminais, como cancelar uma venda. */
+function AdminPinCard({ initialHasPin }: { initialHasPin: boolean }) {
+  const [hasPin, setHasPin] = useState(initialHasPin);
+  const [editing, setEditing] = useState(false);
+  const [pin, setPin] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await appFetch("establishment/team/admin-pin", { method: "PUT", body: { pin } });
+      setHasPin(true);
+      setEditing(false);
+      setPin("");
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar o PIN.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card className="p-5 flex flex-wrap items-center gap-4">
+      <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center">
+        <KeyRound className="w-4 h-4 text-amber-300" />
+      </div>
+      <div className="flex-1 min-w-56">
+        <p className="font-semibold">PIN de administrador</p>
+        <p className="text-xs text-stone-400">
+          {hasPin
+            ? "Definido. Use-o nos caixas para autorizar cancelamentos de venda."
+            : "Ainda não definido: sem ele, ninguém consegue cancelar vendas nos terminais."}
+          {saved && <span className="text-emerald-300"> PIN salvo.</span>}
+        </p>
+      </div>
+      {editing ? (
+        <form onSubmit={save} className="flex flex-wrap items-center gap-2">
+          <input
+            autoFocus
+            required
+            type="password"
+            inputMode="numeric"
+            autoComplete="new-password"
+            pattern="\d{4,8}"
+            maxLength={8}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+            placeholder="4 a 8 números"
+            className={`${inputClass} w-36 font-mono tracking-widest py-2`}
+          />
+          <Button type="submit" loading={loading}>
+            Salvar
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+            Cancelar
+          </Button>
+          {error && <p className="w-full text-sm text-red-400">{error}</p>}
+        </form>
+      ) : (
+        <Button variant={hasPin ? "secondary" : "primary"} onClick={() => setEditing(true)}>
+          {hasPin ? "Trocar PIN" : "Definir PIN"}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
 function OperatorForm({
   workstations,
   onCreated,
@@ -272,10 +344,12 @@ export function WorkstationsManager({
   initialWorkstations,
   initialOperators,
   allowedModules,
+  adminHasPin,
 }: {
   initialWorkstations: Workstation[];
   initialOperators: Operator[];
   allowedModules: ModuleStatus[];
+  adminHasPin: boolean;
 }) {
   const [workstations, setWorkstations] = useState(initialWorkstations);
   const [operators, setOperators] = useState(initialOperators);
@@ -388,6 +462,8 @@ export function WorkstationsManager({
       />
 
       <InlineError message={error} />
+
+      <AdminPinCard initialHasPin={adminHasPin} />
 
       <section className="space-y-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-400">Estações de trabalho</h2>

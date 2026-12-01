@@ -49,6 +49,22 @@ export default async function PosSummaryPage() {
         <Stat label="Ticket médio" value={formatBRL(summary.averageTicketCents)} />
       </div>
 
+      {summary.byWorkstation.length > 0 && (
+        <section className="rounded-2xl bg-stone-900/90 border border-white/10 p-6">
+          <h2 className="font-semibold mb-4">Por caixa</h2>
+          <ul className="space-y-2">
+            {summary.byWorkstation.map((entry) => (
+              <li key={entry.workstationId ?? "painel"} className="flex justify-between text-sm">
+                <span className="text-stone-300">
+                  {entry.name} <span className="text-stone-500">· {entry.closedCount} venda(s)</span>
+                </span>
+                <span className="font-mono tabular-nums">{formatBRL(entry.totalCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="rounded-2xl bg-stone-900/90 border border-white/10 p-6">
         <h2 className="font-semibold mb-4">Por forma de pagamento</h2>
         {methods.length === 0 ? (

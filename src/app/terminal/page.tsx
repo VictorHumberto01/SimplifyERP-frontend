@@ -55,10 +55,10 @@ export default async function TerminalPage() {
   let posBoard: PosBoardData | null = null;
   if (station.modules.includes("POS")) {
     posBoard = await Promise.all([
-      apiFetch<{ tabs: PosTab[] }>("/v1/pos/tabs", { token: sessionToken }),
+      apiFetch<{ tabs: PosTab[]; workstations: Record<string, string> }>("/v1/pos/tabs", { token: sessionToken }),
       apiFetch<PosCatalog>("/v1/pos/catalog", { token: sessionToken }),
     ])
-      .then(([{ tabs }, catalog]) => ({ tabs, catalog }))
+      .then(([{ tabs, workstations }, catalog]) => ({ tabs, catalog, workstations }))
       .catch(() => null);
   }
 

@@ -28,6 +28,8 @@ import {
 export interface PosBoardData {
   tabs: PosTab[];
   catalog: PosCatalog;
+  /** Nomes dos terminais (id → nome), para identificar de qual caixa é cada venda. */
+  workstations: Record<string, string>;
 }
 
 const POLL_MS = 30_000;
@@ -51,12 +53,15 @@ function Row({ label, value, strong, accent }: { label: string; value: string; s
 export function PosBoard({
   initialData,
   apiBase = "/api/app",
-  canCancel = false,
+  isAdmin = false,
+  showTerminal = false,
 }: {
   initialData: PosBoardData;
   apiBase?: string;
-  /** Cancelar venda é só do dono (o backend também reforça). */
-  canCancel?: boolean;
+  /** Admin logado (painel) cancela direto; os demais precisam do PIN do admin. */
+  isAdmin?: boolean;
+  /** Painel: mostra de qual terminal é cada venda (vários caixas). */
+  showTerminal?: boolean;
 }) {
   const [tabs, setTabs] = useState(initialData.tabs);
   const [catalog, setCatalog] = useState(initialData.catalog.items);
@@ -77,6 +82,8 @@ export function PosBoard({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [live, setLive] = useState(false);
+  const [workstations, setWorkstations] = useState(initialData.workstations);
+  const [cancelForm, setCancelForm] = useState<{ reason: string; pin: string } | null>(null);
 
   const call = useCallback(
     <T,>(path: string, init: { method?: string; body?: unknown } = {}) => appFetch<T>(`pos/${path}`, { ...init, base: apiBase }),
@@ -108,8 +115,12 @@ export function PosBoard({
 
   const reload = useCallback(async () => {
     try {
-      const [{ tabs: open }, nextCatalog] = await Promise.all([call<{ tabs: PosTab[] }>("tabs"), call<PosCatalog>("catalog")]);
+      const [{ tabs: open, workstations: names }, nextCatalog] = await Promise.all([
+        call<{ tabs: PosTab[]; workstations: Record<string, string> }>("tabs"),
+        call<PosCatalog>("catalog"),
+      ]);
       setTabs(open);
+      setWorkstations(names ?? {});
       setCatalog(nextCatalog.items);
       setSources(nextCatalog.sources);
     } catch (err) {
@@ -269,17 +280,25 @@ export function PosBoard({
     });
   }
 
-  function cancelTab() {
-    if (!selected) return;
-    const reason = window.prompt(`Motivo do cancelamento da venda "${selected.label}":`);
-    if (!reason) return;
+  /** Cancelamento: o admin cancela direto; no terminal exige o PIN do administrador. */
+  function cancelTab(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || !cancelForm) return;
     const canceling = selected;
     run("cancel", async () => {
-      const { tab } = await call<{ tab: PosTab }>(`tabs/${canceling.id}/cancel`, { method: "POST", body: { reason } });
+      const { tab } = await call<{ tab: PosTab }>(`tabs/${canceling.id}/cancel`, {
+        method: "POST",
+        body: { reason: cancelForm.reason, ...(isAdmin ? {} : { adminPin: cancelForm.pin }) },
+      });
       replaceTab(tab);
+      setCancelForm(null);
+      setNotice(`${canceling.label} (#${canceling.number}) cancelada.`);
       setSelectedId(tabs.find((t) => t.id !== canceling.id)?.id ?? null);
     });
   }
+
+  const terminalLabel = (tab: PosTab) =>
+    tab.workstationId ? (workstations[tab.workstationId] ?? "Outro caixa") : "Compartilhada";
 
   const amountCents = parseBRLToCents(amount) ?? 0;
   const receivedCents = parseBRLToCents(received) ?? 0;
@@ -318,6 +337,7 @@ export function PosBoard({
                 onClick={() => {
                   setSelectedId(tab.id);
                   setPanel("items");
+                  setCancelForm(null);
                 }}
                 className={`w-full text-left rounded-xl border p-3 transition-colors ${
                   tab.id === selectedId ? "border-amber-500/70 bg-amber-500/10" : "border-white/10 bg-stone-900 hover:border-white/25"
@@ -332,6 +352,16 @@ export function PosBoard({
                     {tab.fromDigitalMenu && <UtensilsCrossed className="w-3 h-3 text-amber-300" />}
                     {tab.items.length} {tab.items.length === 1 ? "item" : "itens"} · {time(tab.openedAt)}
                   </span>
+                  {(showTerminal || !tab.workstationId) && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        tab.workstationId ? "bg-white/5 text-stone-300" : "bg-amber-500/10 text-amber-300"
+                      }`}
+                      title={tab.workstationId ? "Terminal dono desta venda" : "Qualquer caixa pode receber esta venda"}
+                    >
+                      {terminalLabel(tab)}
+                    </span>
+                  )}
                   <span className="font-mono text-paper">{formatBRL(tab.totalCents)}</span>
                 </div>
               </button>
@@ -356,13 +386,55 @@ export function PosBoard({
                   Venda #{selected.number} · aberta às {time(selected.openedAt)}
                 </p>
               </div>
-              {canCancel && (
-                <Button variant="ghost" onClick={cancelTab} disabled={busy === "cancel"} className="!text-red-300">
+              {selected.payments.length === 0 && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setCancelForm({ reason: "", pin: "" })}
+                  disabled={busy === "cancel"}
+                  className="!text-red-300"
+                >
                   <Ban className="w-4 h-4" />
                   Cancelar venda
                 </Button>
               )}
             </header>
+
+            {cancelForm && (
+              <form onSubmit={cancelTab} className="mb-4 rounded-xl border border-red-500/30 bg-red-500/5 p-4 space-y-3">
+                <p className="text-sm font-semibold text-red-200">Cancelar {selected.label}?</p>
+                <input
+                  autoFocus
+                  required
+                  minLength={3}
+                  maxLength={200}
+                  value={cancelForm.reason}
+                  onChange={(e) => setCancelForm({ ...cancelForm, reason: e.target.value })}
+                  placeholder="Motivo (ex.: cliente desistiu)"
+                  className={inputClass}
+                />
+                {!isAdmin && (
+                  <input
+                    required
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={8}
+                    value={cancelForm.pin}
+                    onChange={(e) => setCancelForm({ ...cancelForm, pin: e.target.value.replace(/\D/g, "") })}
+                    placeholder="PIN do administrador"
+                    className={`${inputClass} font-mono tracking-[0.3em]`}
+                  />
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setCancelForm(null)}>
+                    Voltar
+                  </Button>
+                  <Button type="submit" variant="danger" loading={busy === "cancel"}>
+                    {isAdmin ? "Confirmar cancelamento" : "Autorizar e cancelar"}
+                  </Button>
+                </div>
+              </form>
+            )}
 
             <div className="flex-1 overflow-y-auto -mx-2">
               {selected.items.length === 0 ? (

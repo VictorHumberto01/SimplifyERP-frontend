@@ -137,6 +137,8 @@ export interface PosTab {
   number: number;
   label: string;
   tableId: string | null;
+  /** Terminal dono da venda; null = compartilhada (ex.: venda da mesa ainda não recebida). */
+  workstationId: string | null;
   status: "OPEN" | "CLOSED" | "CANCELED";
   fromDigitalMenu: boolean;
   items: PosTabItem[];
@@ -201,5 +203,9 @@ export interface PosSummary {
   averageTicketCents: number;
   changeCents: number;
   byMethod: Record<PaymentMethod, number>;
+  /** Fechamento por caixa (no terminal, só o próprio). */
+  byWorkstation: { workstationId: string | null; name: string; closedCount: number; totalCents: number }[];
+  /** Terminal da sessão (null no painel). */
+  workstationId: string | null;
   closedTabs: PosTab[];
 }

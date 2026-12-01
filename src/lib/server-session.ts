@@ -9,6 +9,8 @@ export interface CurrentAccount {
   role: "super_admin" | "consultant" | "owner" | "operator" | "user";
   tenantId: string | null;
   mustChangePassword: boolean;
+  /** Tem PIN (operador: entra no terminal; admin: autoriza cancelamentos). */
+  hasPin?: boolean;
 }
 
 export async function getSessionToken(): Promise<string | undefined> {

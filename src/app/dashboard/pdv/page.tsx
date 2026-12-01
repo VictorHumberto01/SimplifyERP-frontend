@@ -11,15 +11,16 @@ export default async function PosPage() {
   let data: PosBoardData | null = null;
   let error: ApiError | null = null;
   try {
-    const [{ tabs }, catalog] = await Promise.all([
-      apiFetch<{ tabs: PosTab[] }>("/v1/pos/tabs", { token }),
+    const [{ tabs, workstations }, catalog] = await Promise.all([
+      apiFetch<{ tabs: PosTab[]; workstations: Record<string, string> }>("/v1/pos/tabs", { token }),
       apiFetch<PosCatalog>("/v1/pos/catalog", { token }),
     ]);
-    data = { tabs, catalog };
+    data = { tabs, catalog, workstations };
   } catch (err) {
     error = err instanceof ApiError ? err : new ApiError("Não foi possível carregar o caixa.", 500);
   }
 
   if (!data) return <ErrorBanner message={error?.message ?? "Não foi possível carregar o caixa."} />;
-  return <PosBoard initialData={data} canCancel={account?.role === "owner"} />;
+  // Painel = visão do admin: todas as vendas, com o caixa de cada uma.
+  return <PosBoard initialData={data} isAdmin={account?.role === "owner"} showTerminal />;
 }

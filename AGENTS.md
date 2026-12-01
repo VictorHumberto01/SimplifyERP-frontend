@@ -49,6 +49,8 @@ em algum lugar do código de marketing, é resquício e deve ser tratado como bu
   - `dashboard/pdv/` — módulo PDV: Caixa (`pos-board.tsx`: vendas abertas, catálogo com busca/leitor de código
     de barras, desconto, pagamentos com troco, finalizar) e Resumo do dia. O catálogo vem dos módulos ativos
     (Estoque e/ou Cardápio Digital, ou só itens avulsos). Textos falam em "venda", nunca "comanda".
+    Com vários terminais, cada um vê só as próprias vendas (e as compartilhadas, ex. da mesa); o painel vê todas
+    com o nome do caixa (`showTerminal`). "Cancelar venda" pede o PIN do administrador fora do painel (`isAdmin`).
   - `dashboard/estoque/` — módulo Estoque: produtos, entradas, acertos, filtro "abaixo do mínimo".
   - Simplify: `dashboard/clientes/` (liberar módulos por cliente), `dashboard/tenants/novo/`,
     `dashboard/consultores/` (só `super_admin`).
