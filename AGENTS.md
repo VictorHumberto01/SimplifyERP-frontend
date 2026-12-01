@@ -15,7 +15,7 @@ automaticamente pelo `next dev` — não apague, ele volta sozinho.
 
 ## O que é o SimplifyERP
 
-Sistema de gestão para pequenos negócios (restaurantes, lojas, cafés) que substitui caderno de estoque +
+Sistema de gestão para pequenos negócios de qualquer segmento (mercados, lojas, restaurantes, cafés) que substitui caderno de estoque +
 app de vendas + planilha financeira por um hub único, com módulos que ligam/desligam conforme o negócio
 cresce. Este repo é o client Next.js — landing page de marketing + painel autenticado. Toda a documentação
 de arquitetura/domínio vive no repo backend (`SimplifyERP-backend/docs/`), não aqui.
@@ -46,6 +46,10 @@ em algum lugar do código de marketing, é resquício e deve ser tratado como bu
     passos), `pedidos/` (kanban: Novos → Em preparo → Prontos, tempo real via SSE `/api/app/kitchen/stream` +
     polling de segurança, sons via Web Audio em `kitchen-sounds.ts`, alertas de atenção/atraso configuráveis
     pelo dono, mute por aparelho no `localStorage`), `cardapio/` e `mesas/` (QR Codes com a lib `qrcode`).
+  - `dashboard/pdv/` — módulo PDV: Caixa (`pos-board.tsx`: vendas abertas, catálogo com busca/leitor de código
+    de barras, desconto, pagamentos com troco, finalizar) e Resumo do dia. O catálogo vem dos módulos ativos
+    (Estoque e/ou Cardápio Digital, ou só itens avulsos). Textos falam em "venda", nunca "comanda".
+  - `dashboard/estoque/` — módulo Estoque: produtos, entradas, acertos, filtro "abaixo do mínimo".
   - Simplify: `dashboard/clientes/` (liberar módulos por cliente), `dashboard/tenants/novo/`,
     `dashboard/consultores/` (só `super_admin`).
   - Dono: `dashboard/estacoes/` (estações de trabalho: módulos, pareamento do computador e operadores com PIN),
@@ -56,7 +60,9 @@ em algum lugar do código de marketing, é resquício e deve ser tratado como bu
   os módulos da estação + "Bloquear" (`terminal-shell`). Sem menu do painel e sem "Minha conta". Usa cookies
   próprios (`simplifyerp_device`, `simplifyerp_terminal_session/refresh`) e o proxy `/api/terminal/app/*`
   (allowlist só com o que as telas operacionais usam). As telas operacionais dos módulos são reaproveitadas
-  (ex.: `KitchenBoard` com `apiBase="/api/terminal/app"`).
+  (ex.: `KitchenBoard`, `PosBoard` e `ProductsManager` recebem `apiBase="/api/terminal/app"`).
+- **O app é agnóstico de segmento**: o tipo de negócio é a combinação de módulos ativos. Não escreva textos que
+  assumam restaurante ("restaurante", "comanda", "garçom") fora do módulo Cardápio Digital e da página da mesa.
 - `src/app/m/[token]/` — página **pública** do cliente na mesa (sem login, mobile-first, tema claro). Chama a
   API direto do navegador (`publicFetch`) para o rate limit do backend ver o IP real de cada cliente.
 - `src/app/api/app/[...path]/route.ts` — proxy autenticado genérico para o backend, com allowlist de
